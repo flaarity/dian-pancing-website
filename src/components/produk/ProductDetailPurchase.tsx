@@ -6,6 +6,7 @@ import {
   Minus,
   Plus,
   ShoppingCart,
+  ShoppingBag,
   Check,
   Loader2,
   AlertCircle,
@@ -23,42 +24,74 @@ export function ProductDetailPurchase({
   const router = useRouter();
   const [qty, setQty] = useState(1);
   const [custom, setCustom] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<"buy" | "cart" | null>(
+    null
+  );
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
-  async function handleAddToCart(e: React.FormEvent) {
-    e.preventDefault();
-    if (stok <= 0 || loading) return;
+  const isBusy = loadingAction !== null;
+
+  async function addItemToCart(): Promise<boolean> {
+    const res = await fetch("/api/keranjang", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idProduk,
+        qty,
+        custom: custom.trim(),
+      }),
+    });
+
+    if (res.status === 401) {
+      router.push(`/masuk?next=${encodeURIComponent(`/produk/${idProduk}`)}`);
+      return false;
+    }
+
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: data.error || "Gagal menambahkan produk ke keranjang.",
+      });
+      return false;
+    }
+
+    return true;
+  }
+
+  async function handleBuyNow() {
+    if (stok <= 0 || isBusy) return;
 
     setFeedback(null);
-    setLoading(true);
+    setLoadingAction("buy");
     try {
-      const res = await fetch("/api/keranjang", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          idProduk,
-          qty,
-          custom: custom.trim(),
-        }),
+      const ok = await addItemToCart();
+      if (!ok) return;
+
+      router.push("/checkout");
+      router.refresh();
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Koneksi bermasalah. Silakan coba lagi.",
       });
+    } finally {
+      setLoadingAction(null);
+    }
+  }
 
-      if (res.status === 401) {
-        router.push(`/masuk?next=${encodeURIComponent(`/produk/${idProduk}`)}`);
-        return;
-      }
+  async function handleAddToCart(e: React.FormEvent) {
+    e.preventDefault();
+    if (stok <= 0 || isBusy) return;
 
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: data.error || "Gagal menambahkan produk ke keranjang.",
-        });
-        return;
-      }
+    setFeedback(null);
+    setLoadingAction("cart");
+    try {
+      const ok = await addItemToCart();
+      if (!ok) return;
 
       setFeedback({
         type: "success",
@@ -71,7 +104,7 @@ export function ProductDetailPurchase({
         text: "Koneksi bermasalah. Silakan coba lagi.",
       });
     } finally {
-      setLoading(false);
+      setLoadingAction(null);
     }
   }
 
@@ -149,7 +182,7 @@ export function ProductDetailPurchase({
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+          className={`relative z-20 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold leading-relaxed shadow-xs ${
             feedback.type === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-800"
               : "border-red-200 bg-red-50 text-red-700"
@@ -160,34 +193,40 @@ export function ProductDetailPurchase({
           ) : (
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           )}
-          <span>{feedback.text}</span>
+          <span className="min-w-0 break-words">{feedback.text}</span>
         </div>
       )}
 
-      <div className="flex flex-col gap-2.5 sm:flex-row">
+      <div className="relative z-10 flex flex-col gap-2.5 pb-16 sm:flex-row sm:pb-14">
+        <button
+          type="button"
+          onClick={handleBuyNow}
+          disabled={stok <= 0 || isBusy}
+          className="flex min-h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0E6B7B] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0B5663] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+        >
+          {loadingAction === "buy" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ShoppingBag className="h-4 w-4" />
+          )}
+          {stok <= 0
+            ? "Stok Habis"
+            : loadingAction === "buy"
+              ? "Memproses..."
+              : "Beli"}
+        </button>
+
         <button
           type="submit"
-          disabled={stok <= 0 || loading}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0E6B7B] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0B5663] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+          disabled={stok <= 0 || isBusy}
+          className="flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#0E6B7B] bg-white px-5 py-3.5 text-sm font-bold text-[#0E6B7B] transition hover:bg-[#EAF4F8] disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 sm:shrink-0"
         >
-          {loading ? (
+          {loadingAction === "cart" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <ShoppingCart className="h-4 w-4" />
           )}
-          {stok <= 0
-            ? "Stok Habis"
-            : loading
-              ? "Menambahkan..."
-              : "Tambah ke Keranjang"}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => router.push("/keranjang")}
-          className="rounded-xl border border-[#0E6B7B] bg-white px-5 py-3.5 text-sm font-bold text-[#0E6B7B] transition hover:bg-[#EAF4F8]"
-        >
-          Lihat Keranjang
+          {loadingAction === "cart" ? "Menambahkan..." : "Tambah ke Keranjang"}
         </button>
       </div>
     </form>
