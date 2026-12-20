@@ -133,10 +133,10 @@ export function FishieyChatbot() {
   }
 
   return (
-    <div className="fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] right-3.5 z-30 sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] right-3.5 z-30 sm:bottom-5 sm:right-5">
       {!open ? (
         <div className="group relative flex flex-col items-end">
-          <div className="pointer-events-none mb-2.5 hidden max-w-[260px] rounded-2xl border border-[#B9D9E6] bg-white/95 px-4 py-2 text-sm font-bold text-[#0B2A3C] shadow-lg backdrop-blur-sm transition duration-300 group-hover:-translate-y-0.5 sm:block">
+          <div className="pointer-events-none mb-2 hidden max-w-[260px] rounded-2xl border border-[#B9D9E6] bg-white/95 px-4 py-2 text-sm font-bold text-[#0B2A3C] opacity-0 shadow-lg backdrop-blur-sm transition duration-200 group-hover:-translate-y-0.5 group-hover:opacity-100 group-focus-within:opacity-100 sm:block">
             <span>Ada yang bisa Fishiey bantu?</span>
             <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-[#F7941D] align-middle" />
           </div>

@@ -58,6 +58,17 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setProfileOpen(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -101,7 +112,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
           <BrandLogo size="md" />
           <div className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-extrabold tracking-tight text-white sm:text-lg">
-              Dian Pancing Solo
+              Dian Pancing<span className="hidden sm:inline"> Solo</span>
             </span>
             <span className="hidden truncate text-[11px] font-medium text-[#9AD3DF] sm:block">
               Terpercaya Sejak 2015
@@ -181,20 +192,6 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
             >
               {cartBadgeLabel}
             </span>
-          </Link>
-
-          {/* Profil / Masuk Icon (Mobile < sm) */}
-          <Link
-            href={user ? "/profil" : "/masuk"}
-            title={user ? "Profil Saya" : "Masuk"}
-            aria-label={user ? "Profil Saya" : "Masuk ke Akun"}
-            className={`flex h-11 w-11 items-center justify-center rounded-xl transition sm:hidden ${
-              isActive("/profil") || isActive("/masuk")
-                ? "bg-[#0E6B7B] text-white"
-                : "bg-white/10 text-slate-100 hover:bg-white/20"
-            }`}
-          >
-            <User className="h-5 w-5" />
           </Link>
 
           {/* Auth Buttons or Profile Menu (Desktop) */}
@@ -333,89 +330,197 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
         </form>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="border-t border-white/10 bg-[#082231] px-4 py-4 lg:hidden">
+      {/* Mobile Slide Drawer */}
+      <div
+        className={`fixed inset-0 z-50 lg:hidden ${
+          mobileOpen ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+        aria-hidden={!mobileOpen}
+      >
+        {/* Backdrop */}
+        <div
+          onClick={() => setMobileOpen(false)}
+          className={`fixed inset-0 bg-[#051824]/65 backdrop-blur-xs transition-opacity duration-300 ${
+            mobileOpen ? "opacity-100" : "opacity-0"
+          }`}
+        />
 
-          <nav className="grid gap-1" aria-label="Menu Mobile">
-            {NAV_ITEMS.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`flex min-h-[44px] items-center rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                    active
-                      ? "bg-[#0E6B7B] text-white"
-                      : "text-slate-200 hover:bg-white/10"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+        {/* Drawer Panel */}
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu Navigasi & Akun"
+          className={`fixed inset-y-0 right-0 z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between overflow-y-auto border-l border-white/10 bg-[#0B2A3C] p-4 text-white shadow-2xl transition-transform duration-300 ease-out ${
+            mobileOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
+          <div>
+            {/* Drawer Header */}
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <BrandLogo size="sm" />
+                <span className="text-sm font-extrabold text-white">
+                  Dian Pancing Solo
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Tutup menu"
+                className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
-          <div className="mt-3 border-t border-white/10 pt-3">
+            {/* Bagian Atas: Info Akun atau Tombol Masuk / Daftar */}
             {!user ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href="/masuk"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl border border-white/25 py-2 text-center text-sm font-semibold text-white"
-                >
-                  Masuk
-                </Link>
-                <Link
-                  href="/daftar"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl bg-[#F7941D] py-2 text-center text-sm font-semibold text-white"
-                >
-                  Daftar
-                </Link>
+              <div className="rounded-2xl border border-white/10 bg-[#082231] p-3.5">
+                <p className="text-xs font-medium text-[#9AD3DF]">
+                  Masuk untuk belanja lebih cepat &amp; pantau pesanan Anda.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <Link
+                    href="/masuk"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-h-[44px] items-center justify-center rounded-xl border border-white/25 px-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                  >
+                    Masuk
+                  </Link>
+                  <Link
+                    href="/daftar"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-h-[44px] items-center justify-center rounded-xl bg-[#F7941D] px-3 text-sm font-semibold text-white shadow-xs transition hover:bg-[#E0800E]"
+                  >
+                    Daftar
+                  </Link>
+                </div>
               </div>
             ) : (
-              <div className="space-y-1">
-                <div className="px-2 py-1 text-xs text-[#9AD3DF]">
-                  Masuk sebagai <strong className="text-white">{user.namaLengkap}</strong>
+              <div>
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#082231] p-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0E6B7B] text-white">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-extrabold text-white">
+                      {user.namaLengkap}
+                    </p>
+                    <p className="truncate text-xs text-[#9AD3DF]">
+                      {user.email}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      <span className="rounded-full bg-[#0E6B7B]/40 px-2 py-0.5 text-[10px] font-semibold text-[#9AD3DF]">
+                        {user.role === "ADMIN" ? "Admin Toko" : "Pelanggan"}
+                      </span>
+                      {user.isAffiliator && (
+                        <span className="rounded-full bg-[#F7941D]/20 px-2 py-0.5 text-[10px] font-semibold text-[#F7941D]">
+                          Affiliator
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <Link
-                  href="/profil"
-                  onClick={() => setMobileOpen(false)}
-                  className="block rounded-xl px-3.5 py-2 text-sm font-medium text-slate-200 hover:bg-white/10"
-                >
-                  Profil Akun
-                </Link>
-                <Link
-                  href="/affiliator"
-                  onClick={() => setMobileOpen(false)}
-                  className="block rounded-xl px-3.5 py-2 text-sm font-medium text-slate-200 hover:bg-white/10"
-                >
-                  Program Affiliator
-                </Link>
-                {user.role === "ADMIN" && (
+
+                {/* Item Menu Akun */}
+                <div className="mt-3 grid gap-1" aria-label="Menu Akun">
                   <Link
-                    href="/admin"
+                    href="/profil"
                     onClick={() => setMobileOpen(false)}
-                    className="block rounded-xl px-3.5 py-2 text-sm font-semibold text-[#F7941D] hover:bg-white/10"
+                    className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                      isActive("/profil")
+                        ? "bg-[#0E6B7B] text-white"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                    }`}
                   >
-                    Panel Admin
+                    <User className="h-4 w-4 shrink-0 text-[#9AD3DF]" />
+                    Profil Saya
                   </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="w-full rounded-xl px-3.5 py-2 text-left text-sm font-semibold text-red-300 hover:bg-red-500/20"
-                >
-                  {loggingOut ? "Keluar..." : "Keluar"}
-                </button>
+                  <Link
+                    href="/pesanan"
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                      isActive("/pesanan")
+                        ? "bg-[#0E6B7B] text-white"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Package className="h-4 w-4 shrink-0 text-[#9AD3DF]" />
+                    Pesanan Saya
+                  </Link>
+                  <Link
+                    href="/affiliator"
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                      isActive("/affiliator")
+                        ? "bg-[#0E6B7B] text-white"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Award className="h-4 w-4 shrink-0 text-[#F7941D]" />
+                    {user.isAffiliator
+                      ? "Dashboard Affiliator"
+                      : "Program Affiliator"}
+                  </Link>
+                  {user.role === "ADMIN" && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                        isActive("/admin")
+                          ? "bg-[#0E6B7B] text-white"
+                          : "text-[#F7941D] hover:bg-white/10"
+                      }`}
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      Panel Admin
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
+
+            {/* Divider */}
+            <div className="my-4 border-t border-white/10" />
+
+            {/* Menu Navigasi Utama */}
+            <nav className="grid gap-1" aria-label="Menu Mobile">
+              {NAV_ITEMS.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex min-h-[44px] items-center rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                      active
+                        ? "bg-[#0E6B7B] text-white shadow-xs"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
-        </div>
-      )}
+
+          {/* Logout di paling bawah */}
+          {user && (
+            <div className="mt-4 border-t border-white/10 pt-3">
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold text-red-400 transition hover:bg-red-500/15 hover:text-red-300 disabled:opacity-60"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                {loggingOut ? "Keluar..." : "Keluar"}
+              </button>
+            </div>
+          )}
+        </aside>
+      </div>
     </header>
   );
 }

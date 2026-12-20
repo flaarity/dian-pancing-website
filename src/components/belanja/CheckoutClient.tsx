@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +17,8 @@ import {
   Plus,
   ChevronDown,
   ChevronUp,
+  Info,
+  X,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -60,6 +62,11 @@ export function CheckoutClient({
     diskonVoucherId: null,
   });
   const [alamat, setAlamat] = useState("");
+  const [alamatError, setAlamatError] = useState<string | null>(null);
+  const [alamatTooltipOpen, setAlamatTooltipOpen] = useState(false);
+  const [alamatGuideOpen, setAlamatGuideOpen] = useState(false);
+  const alamatRef = useRef<HTMLTextAreaElement | null>(null);
+  const tooltipContainerRef = useRef<HTMLDivElement | null>(null);
   const [busyQtyId, setBusyQtyId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
@@ -72,6 +79,57 @@ export function CheckoutClient({
     }, 0);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!alamatTooltipOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        tooltipContainerRef.current &&
+        !tooltipContainerRef.current.contains(e.target as Node)
+      ) {
+        setAlamatTooltipOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [alamatTooltipOpen]);
+
+  function handleAlamatFocus() {
+    try {
+      const seen = sessionStorage.getItem("dps_checkout_address_guide_seen");
+      if (seen !== "1") {
+        sessionStorage.setItem("dps_checkout_address_guide_seen", "1");
+        setAlamatGuideOpen(true);
+      }
+    } catch {
+      // Abaikan jika sessionStorage tidak tersedia
+    }
+  }
+
+  function closeAlamatGuide() {
+    setAlamatGuideOpen(false);
+    setTimeout(() => {
+      alamatRef.current?.focus();
+    }, 0);
+  }
+
+  function validateAlamat(): boolean {
+    const trimmed = alamat.trim();
+    if (!trimmed) {
+      setAlamatError("Alamat pengiriman wajib diisi.");
+      alamatRef.current?.focus();
+      return false;
+    }
+    if (trimmed.length < 10) {
+      setAlamatError(
+        "Alamat terlalu singkat (minimal 10 karakter). Sertakan nama jalan, kecamatan, dan kota."
+      );
+      alamatRef.current?.focus();
+      return false;
+    }
+    setAlamatError(null);
+    return true;
+  }
 
   const subtotalProduk = cart.reduce(
     (sum, item) => sum + item.produk.harga * item.qty,
@@ -193,8 +251,7 @@ export function CheckoutClient({
 
   function goToStep(target: 1 | 2 | 3) {
     setError(null);
-    if (target === 3 && alamat.trim().length < 10) {
-      setError("Alamat pengiriman wajib diisi lengkap (minimal 10 karakter).");
+    if (target === 3 && !validateAlamat()) {
       return;
     }
     if (target === 3 && selectedOngkirVoucher && !ongkirCalc.eligible) {
@@ -213,9 +270,8 @@ export function CheckoutClient({
   }
 
   async function handleSubmitOrder() {
-    if (alamat.trim().length < 10) {
+    if (!validateAlamat()) {
       setStep(2);
-      setError("Alamat pengiriman wajib diisi lengkap (minimal 10 karakter).");
       return;
     }
 
@@ -540,14 +596,10 @@ export function CheckoutClient({
               />
 
               {/* Shipping Address Section */}
-              <div className="rounded-2xl border border-[#D4E4EC] bg-white p-6 shadow-sm">
+              <div className="rounded-2xl border border-[#D4E4EC] bg-white p-5 shadow-sm sm:p-6">
                 <h2 className="text-lg font-extrabold text-[#0B2A3C]">
                   Alamat Pengiriman
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Pengiriman langsung dari toko Dian Pancing Solo dengan tarif
-                  ongkir flat {formatRupiah(ONGKIR_FLAT)}.
-                </p>
 
                 <div className="mt-4 grid gap-3 rounded-xl bg-[#F4FAFC] p-3.5 text-xs text-slate-600 sm:grid-cols-2">
                   <div>
@@ -561,21 +613,97 @@ export function CheckoutClient({
                 </div>
 
                 <div className="mt-4">
-                  <label
-                    htmlFor="alamat-pengiriman"
-                    className="mb-1.5 block text-sm font-semibold text-[#0B2A3C]"
-                  >
-                    Alamat Lengkap Tujuan
-                  </label>
+                  <div className="mb-1.5 flex items-center gap-1.5">
+                    <label
+                      htmlFor="alamat-pengiriman"
+                      className="text-sm font-semibold text-[#0B2A3C]"
+                    >
+                      Alamat Lengkap Tujuan{" "}
+                      <span className="text-red-600" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+
+                    <div
+                      ref={tooltipContainerRef}
+                      className="relative inline-flex items-center"
+                      onMouseEnter={() => setAlamatTooltipOpen(true)}
+                      onMouseLeave={() => setAlamatTooltipOpen(false)}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setAlamatTooltipOpen((v) => !v)}
+                        aria-label="Panduan pengisian alamat"
+                        aria-expanded={alamatTooltipOpen}
+                        className="flex h-5 w-5 items-center justify-center rounded-full text-[#0E6B7B] transition hover:bg-[#EAF4F8] focus:outline-none focus:ring-2 focus:ring-[#0E6B7B]/30"
+                      >
+                        <Info className="h-4 w-4" />
+                      </button>
+
+                      {alamatTooltipOpen && (
+                        <div
+                          role="tooltip"
+                          className="absolute left-0 top-7 z-30 w-64 rounded-xl border border-[#CBE0EA] bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg sm:w-72"
+                        >
+                          <p className="font-bold text-[#0B2A3C]">
+                            Format Alamat Pengiriman
+                          </p>
+                          <p className="mt-1">
+                            Sertakan nama jalan, nomor rumah, RT/RW, kelurahan,
+                            kecamatan, kota, kode pos, serta patokan rumah jika
+                            perlu. Pengiriman langsung dari Solo dengan ongkir
+                            flat {formatRupiah(ONGKIR_FLAT)}.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   <textarea
+                    ref={alamatRef}
                     id="alamat-pengiriman"
                     rows={3}
                     required
+                    aria-required="true"
+                    aria-invalid={Boolean(alamatError)}
+                    aria-describedby={
+                      alamatError
+                        ? "alamat-error alamat-helper"
+                        : "alamat-helper"
+                    }
                     value={alamat}
-                    onChange={(e) => setAlamat(e.target.value)}
-                    placeholder="Contoh: Jl. Slamet Riyadi No. 120, Kel. Kemlayan, Kec. Serengan, Kota Surakarta, Jawa Tengah 57151"
-                    className="w-full rounded-xl border border-[#CBDCE4] bg-white px-3.5 py-2.5 text-sm text-[#0B2A3C] placeholder:text-slate-400 focus:border-[#0E6B7B] focus:outline-none focus:ring-2 focus:ring-[#0E6B7B]/20"
+                    onFocus={handleAlamatFocus}
+                    onChange={(e) => {
+                      setAlamat(e.target.value);
+                      if (alamatError) setAlamatError(null);
+                    }}
+                    placeholder="Contoh: Jl. Slamet Riyadi No. 12, RT 03/RW 05, Kel. Jebres, Kec. Jebres, Surakarta 57126"
+                    className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#0B2A3C] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+                      alamatError
+                        ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                        : "border-[#CBDCE4] focus:border-[#0E6B7B] focus:ring-[#0E6B7B]/20"
+                    }`}
                   />
+
+                  {alamatError && (
+                    <p
+                      id="alamat-error"
+                      role="alert"
+                      className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-red-600"
+                    >
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{alamatError}</span>
+                    </p>
+                  )}
+
+                  <p
+                    id="alamat-helper"
+                    className="mt-1.5 break-words text-xs leading-relaxed text-slate-500"
+                  >
+                    Isi nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan,
+                    kota, dan kode pos. Ongkir flat{" "}
+                    {formatRupiah(ONGKIR_FLAT)} langsung dari toko Surakarta.
+                  </p>
                 </div>
 
                 <div className="mt-6 flex justify-between border-t border-slate-100 pt-5">
@@ -809,6 +937,76 @@ export function CheckoutClient({
           </div>
         </aside>
       </div>
+
+      {/* Modal Panduan Singkat Alamat (sekali per sesi saat fokus pertama) */}
+      {alamatGuideOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2A3C]/55 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="alamat-guide-title"
+          onClick={closeAlamatGuide}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#D4E4EC] bg-white p-5 shadow-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF4F8] text-[#0E6B7B]">
+                  <MapPin className="h-4 w-4" />
+                </div>
+                <h3
+                  id="alamat-guide-title"
+                  className="text-base font-extrabold text-[#0B2A3C]"
+                >
+                  Panduan Isi Alamat Pengiriman
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeAlamatGuide}
+                aria-label="Tutup panduan alamat"
+                className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-[#0B2A3C]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <ul className="mt-4 space-y-2 text-xs leading-relaxed text-slate-600">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E6B7B]" />
+                <span>
+                  Cantumkan <strong>nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota, dan kode pos</strong>.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E6B7B]" />
+                <span>
+                  Tambahkan patokan lokasi (misalnya warna pagar atau dekat masjid) agar kurir mudah menemukan tujuan.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E6B7B]" />
+                <span>
+                  Pesanan dikirim langsung dari Dian Pancing Solo dengan ongkir flat{" "}
+                  <strong>{formatRupiah(ONGKIR_FLAT)}</strong>.
+                </span>
+              </li>
+            </ul>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={closeAlamatGuide}
+                className="rounded-xl bg-[#0E6B7B] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0B5663]"
+              >
+                Mengerti, Isi Alamat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
